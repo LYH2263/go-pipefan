@@ -5,13 +5,9 @@ import (
 	"time"
 )
 
-// After 在推送/批重试路径上等待；必须把取消信号交给 Sleep。
+// After 在推送/批重试路径上等待；把取消语义交给 Sleep 统一处理。
 func After(ctx context.Context, d time.Duration) error {
-	// BUG: 重试等待不听 ctx
-	if d > 0 {
-		time.Sleep(d)
-	}
-	return nil
+	return Sleep(ctx, d)
 }
 
 // PauseBrief 短暂停顿（默认 5ms），用于批间隙。
