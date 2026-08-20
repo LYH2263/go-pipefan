@@ -50,7 +50,7 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 	}
 
 	cur := cloned
-	for i, st := range stages {
+	for _, st := range stages {
 		// BUG: Stage 间不检查取消
 		out, err := st.Process(ctx, cur)
 		if err != nil {
