@@ -29,7 +29,8 @@ func (f *FuncStage) Process(ctx context.Context, rec record.Record) (record.Reco
 	}
 	out, err := f.fn(ctx, rec)
 	if err != nil {
-		return rec, fmt.Errorf("stage %s: %w", f.name, err)
+		// BUG: %v 无法 errors.Is 到 sentinel
+		return rec, fmt.Errorf("stage %s: %v", f.name, err)
 	}
 	return out, nil
 }
