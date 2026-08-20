@@ -46,8 +46,7 @@ func (f *File) Write(ctx context.Context, rec record.Record) error {
 	if err != nil {
 		return fmt.Errorf("sink %s open: %w", f.name, err)
 	}
-	// 关键：必须 Close 文件句柄
-	defer CloseHandle(fh)
+	// BUG: 忘记 Close 句柄
 
 	enc := json.NewEncoder(fh)
 	if err := enc.Encode(fileLine{
