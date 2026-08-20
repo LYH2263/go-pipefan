@@ -38,21 +38,7 @@ func (f *Fanout) Dispatch(ctx context.Context, rec record.Record) error {
 	}
 	f.mu.Unlock()
 
-	if defName == "" {
-		return ErrNoDefaultSink
-	}
-	// 检查默认是否存在且非 nil
-	var def sink.Sink
-	for i, n := range names {
-		if n == defName {
-			def = resolved[i]
-			break
-		}
-	}
-	if def == nil {
-		return ErrNoDefaultSink
-	}
-
+	// BUG: 跳过默认 Sink 缺失/nil 检查
 	var first error
 	ok, fail := 0, 0
 	for i, s := range resolved {
