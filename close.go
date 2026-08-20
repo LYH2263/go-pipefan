@@ -43,8 +43,7 @@ func (p *Pipeline) Close() error {
 	}
 
 	p.closed = true
-	// BUG: 清空 fan，Push 若未先查 closed 会 nil 解引用
-	p.fan = nil
+	// fan 保持非 nil；Push 靠 closed 检查拦截，避免 Close 后 nil 解引用
 	return first
 }
 
