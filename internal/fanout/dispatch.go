@@ -23,10 +23,14 @@ func (f *Fanout) Dispatch(ctx context.Context, rec record.Record) error {
 	f.mu.Lock()
 	defName := f.defName
 	pol := f.policy
-	targets := make([]string, 0, 1+len(f.extra))
-	if defName != "" {
-		targets = append(targets, defName)
+	// 默认 Sink 缺失（未 SetDefault）或其句柄为 nil 时拒绝扇出，
+	// 既不 nil 解引用也不静默成功；错误可由 errors.Is(err, ErrNoDefaultSink) 判定。
+	if defName == "" || f.sinks[defName] == nil {
+		f.mu.Unlock()
+		return ErrNoDefaultSink
 	}
+	targets := make([]string, 0, 1+len(f.extra))
+	targets = append(targets, defName)
 	targets = append(targets, f.extra...)
 	// 解析 sink 指针快照
 	resolved := make([]sink.Sink, 0, len(targets))
@@ -38,7 +42,6 @@ func (f *Fanout) Dispatch(ctx context.Context, rec record.Record) error {
 	}
 	f.mu.Unlock()
 
-	// BUG: 跳过默认 Sink 缺失/nil 检查
 	var first error
 	ok, fail := 0, 0
 	for i, s := range resolved {
