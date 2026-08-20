@@ -24,7 +24,9 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	// BUG: 忽略入口 ctx 取消
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("%w: %v", ErrCanceled, err)
+	}
 	if rec.Topic == "" {
 		return ErrEmptyTopic
 	}
@@ -51,7 +53,9 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 
 	cur := cloned
 	for i, st := range stages {
-		// BUG: Stage 间不检查取消
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("%w: before stage %d: %v", ErrCanceled, i, err)
+		}
 		out, err := st.Process(ctx, cur)
 		if err != nil {
 			if errors.Is(err, stage.ErrDrop) {
@@ -66,7 +70,9 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 		cur = out
 	}
 
-	// BUG: 扇出前不检查取消
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("%w: before fanout: %v", ErrCanceled, err)
+	}
 
 	// 批缓冲：满则刷出
 	if batcher != nil {
