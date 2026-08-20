@@ -1,0 +1,167 @@
+package pipefan
+
+import (
+	"fmt"
+
+	"example.com/pipefan/internal/sink"
+	"example.com/pipefan/internal/stage"
+)
+
+// AddFilter 追加过滤 Stage：Params["field"] 必须等于 Params["equals"] 才放行。
+func (p *Pipeline) AddFilter(name string, field, equals string) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if name == "" {
+		return fmt.Errorf("%w: empty stage name", ErrInvalidDef)
+	}
+	for _, c := range p.stageCfgs {
+		if c.Name == name {
+			return ErrDuplicateName
+		}
+	}
+	st := stage.NewFilter(name, field, equals)
+	p.stages = append(p.stages, st)
+	p.stageCfgs = append(p.stageCfgs, StageConfig{
+		Name: name, Kind: StageFilter,
+		Params: map[string]string{"field": field, "equals": equals},
+	})
+	return nil
+}
+
+// AddMap 追加映射 Stage：把 Params["from"] 字段复制到 Params["to"]。
+func (p *Pipeline) AddMap(name, from, to string) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if name == "" {
+		return fmt.Errorf("%w: empty stage name", ErrInvalidDef)
+	}
+	for _, c := range p.stageCfgs {
+		if c.Name == name {
+			return ErrDuplicateName
+		}
+	}
+	st := stage.NewMapper(name, from, to)
+	p.stages = append(p.stages, st)
+	p.stageCfgs = append(p.stageCfgs, StageConfig{
+		Name: name, Kind: StageMap,
+		Params: map[string]string{"from": from, "to": to},
+	})
+	return nil
+}
+
+// AddBatchStage 追加批处理 Stage（标记性；实际缓冲在 Pipeline.batcher）。
+func (p *Pipeline) AddBatchStage(name string, size int) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if name == "" {
+		return fmt.Errorf("%w: empty stage name", ErrInvalidDef)
+	}
+	for _, c := range p.stageCfgs {
+		if c.Name == name {
+			return ErrDuplicateName
+		}
+	}
+	if size < 1 {
+		size = p.batchSize
+	}
+	st := stage.NewBatchMarker(name, size)
+	p.stages = append(p.stages, st)
+	p.stageCfgs = append(p.stageCfgs, StageConfig{
+		Name: name, Kind: StageBatch,
+		Params: map[string]string{"size": fmt.Sprintf("%d", size)},
+	})
+	return nil
+}
+
+// RegisterMemorySink 注册内存 Sink。
+func (p *Pipeline) RegisterMemorySink(name string) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if name == "" {
+		return fmt.Errorf("%w: empty sink name", ErrInvalidDef)
+	}
+	if _, ok := p.sinks[name]; ok {
+		return ErrDuplicateName
+	}
+	s := sink.NewMemory(name)
+	p.sinks[name] = s
+	p.sinkCfgs = append(p.sinkCfgs, SinkConfig{Name: name, Kind: "memory"})
+	p.fan.SetSink(name, s)
+	if p.defaultSink == "" {
+		p.defaultSink = name
+		p.fan.SetDefault(name)
+	}
+	return nil
+}
+
+// RegisterFileSink 注册文件 Sink。
+func (p *Pipeline) RegisterFileSink(name, path string) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if name == "" || path == "" {
+		return fmt.Errorf("%w: empty sink name or path", ErrInvalidDef)
+	}
+	if _, ok := p.sinks[name]; ok {
+		return ErrDuplicateName
+	}
+	s, err := sink.NewFile(name, path)
+	if err != nil {
+		return err
+	}
+	p.sinks[name] = s
+	p.sinkCfgs = append(p.sinkCfgs, SinkConfig{Name: name, Kind: "file", Path: path})
+	p.fan.SetSink(name, s)
+	if p.defaultSink == "" {
+		p.defaultSink = name
+		p.fan.SetDefault(name)
+	}
+	return nil
+}
+
+// SetDefaultSink 设置默认 Sink。
+func (p *Pipeline) SetDefaultSink(name string) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if _, ok := p.sinks[name]; !ok {
+		return ErrUnknownSink
+	}
+	p.defaultSink = name
+	p.fan.SetDefault(name)
+	return nil
+}

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pipefan — 管线管理</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>pipefan</h1>
+    <p>流式管道扇出 · 配置与试推</p>
+  </header>
+  <main>
+    <section>
+      <h2>统计</h2>
+      <pre id="stats">loading…</pre>
+      <button type="button" id="btn-refresh">刷新</button>
+      <button type="button" id="btn-flush">Flush 批</button>
+    </section>
+    <section>
+      <h2>管线快照</h2>
+      <pre id="snapshot">loading…</pre>
+    </section>
+    <section>
+      <h2>试推记录</h2>
+      <label>Topic <input id="topic" value="demo" /></label>
+      <label>Payload JSON
+        <textarea id="payload" rows="6">{"status":"ok","id":"r1","msg":"hello"}</textarea>
+      </label>
+      <button type="button" id="btn-push">Push</button>
+      <pre id="push-result"></pre>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
