@@ -99,6 +99,7 @@ func (p *Pipeline) AddBatchStage(name string, size int) error {
 	}
 	p.batcher = batch.NewBuffer(p.batchSize, p.batchWait, p.clk)
 	p.batcher.SetHold(true)
+	// Close 必须先 Flush 该缓冲再关 Sink
 	return nil
 }
 
