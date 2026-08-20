@@ -36,7 +36,10 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 	cloned := record.Clone(internal)
 
 	p.mu.Lock()
-	// BUG: 跳过 closed / nil fan 检查
+	if p.closed {
+		p.mu.Unlock()
+		return ErrClosed
+	}
 	stages := append([]stage.Stage(nil), p.stages...)
 	fan := p.fan
 	batcher := p.batcher
