@@ -3,6 +3,7 @@ package pipefan
 import (
 	"fmt"
 
+	"example.com/pipefan/internal/batch"
 	"example.com/pipefan/internal/sink"
 	"example.com/pipefan/internal/stage"
 )
@@ -88,6 +89,11 @@ func (p *Pipeline) AddBatchStage(name string, size int) error {
 		Name: name, Kind: StageBatch,
 		Params: map[string]string{"size": fmt.Sprintf("%d", size)},
 	})
+	if size > 0 {
+		p.batchSize = size
+	}
+	p.batcher = batch.NewBuffer(p.batchSize, p.batchWait, p.clk)
+	p.batcher.SetHold(true)
 	return nil
 }
 

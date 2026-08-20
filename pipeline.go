@@ -72,10 +72,12 @@ func New(opts ...Option) *Pipeline {
 	}
 	p.batcher = batch.NewBuffer(p.batchSize, p.batchWait, p.clk)
 	p.fan = fanout.New(p.failPolicyToInternal())
-	if p.persistPath != "" {
-		p.store = persist.NewFileStore(p.persistPath)
-	} else {
-		p.store = persist.NewMemoryStore()
+	if p.store == nil {
+		if p.persistPath != "" {
+			p.store = persist.NewFileStore(p.persistPath)
+		} else {
+			p.store = persist.NewMemoryStore()
+		}
 	}
 	return p
 }

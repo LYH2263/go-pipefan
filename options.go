@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"example.com/pipefan/internal/clock"
+	"example.com/pipefan/internal/persist"
 )
 
 // Option 配置 Pipeline。
@@ -38,6 +39,15 @@ func WithDefaultSink(name string) Option {
 func WithPersistPath(path string) Option {
 	return func(p *Pipeline) {
 		p.persistPath = path
+	}
+}
+
+// WithStore 注入自定义持久化 Store（测试可强制 Save 失败）。
+func WithStore(s persist.Store) Option {
+	return func(p *Pipeline) {
+		if s != nil {
+			p.store = s
+		}
 	}
 }
 

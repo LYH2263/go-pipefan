@@ -32,9 +32,7 @@ func (p *Pipeline) MemorySinkRecords(name string) ([]Record, error) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if err := p.checkOpenLocked(); err != nil {
-		return nil, err
-	}
+	// 允许 Close 后只读查看（验收 Flush 是否在释放前完成）
 	s, ok := p.sinks[name]
 	if !ok {
 		return nil, ErrUnknownSink
@@ -48,8 +46,8 @@ func (p *Pipeline) MemorySinkRecords(name string) ([]Record, error) {
 	for _, r := range raw {
 		out = append(out, Record{
 			ID: r.ID, Topic: r.Topic,
-			Payload: record.ClonePayload(r.Payload),
-			Headers: record.CloneStringMap(r.Headers),
+			Payload:   record.ClonePayload(r.Payload),
+			Headers:   record.CloneStringMap(r.Headers),
 			CreatedAt: r.CreatedAt,
 		})
 	}
