@@ -15,7 +15,7 @@ func (p *Pipeline) Push(rec Record) error {
 	return p.PushContext(context.Background(), rec)
 }
 
-// PushContext 推送一条记录，在 Stage 之间与扇出前检查 ctx。
+// PushContext 推送一条记录，在入口、Stage 之间与扇出前检查 ctx；已取消返回 ErrCanceled。
 // 入口对 Payload/Headers 深拷贝，调用方事后修改不影响在途数据。
 func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 	if p == nil {
@@ -24,7 +24,9 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	// BUG: 忽略入口 ctx 取消
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("%w: %w", ErrCanceled, err)
+	}
 	if rec.Topic == "" {
 		return ErrEmptyTopic
 	}
@@ -51,7 +53,9 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 
 	cur := cloned
 	for _, st := range stages {
-		// BUG: Stage 间不检查取消
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("%w: %w", ErrCanceled, err)
+		}
 		out, err := st.Process(ctx, cur)
 		if err != nil {
 			if errors.Is(err, stage.ErrDrop) {
@@ -66,7 +70,9 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 		cur = out
 	}
 
-	// BUG: 扇出前不检查取消
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("%w: %w", ErrCanceled, err)
+	}
 
 	// 批缓冲：满则刷出
 	if batcher != nil {
