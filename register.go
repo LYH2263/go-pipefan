@@ -1,12 +1,17 @@
 package pipefan
 
 import (
+	"context"
 	"fmt"
 
 	"example.com/pipefan/internal/batch"
+	"example.com/pipefan/internal/record"
 	"example.com/pipefan/internal/sink"
 	"example.com/pipefan/internal/stage"
 )
+
+// StageFunc 自定义 Stage 处理函数（扩展与测试注入用）。
+type StageFunc func(ctx context.Context, rec Record) (Record, error)
 
 // AddFilter 追加过滤 Stage：Params["field"] 必须等于 Params["equals"] 才放行。
 func (p *Pipeline) AddFilter(name string, field, equals string) error {
@@ -94,6 +99,42 @@ func (p *Pipeline) AddBatchStage(name string, size int) error {
 	}
 	p.batcher = batch.NewBuffer(p.batchSize, p.batchWait, p.clk)
 	p.batcher.SetHold(true)
+	return nil
+}
+
+// AddFuncStage 追加函数型 Stage（错误必须经 Stage 包装后由 Push 再 %w 挂到 ErrStageFailed）。
+func (p *Pipeline) AddFuncStage(name string, fn StageFunc) error {
+	if p == nil {
+		return ErrNilPipeline
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.checkOpenLocked(); err != nil {
+		return err
+	}
+	if name == "" {
+		return fmt.Errorf("%w: empty stage name", ErrInvalidDef)
+	}
+	if fn == nil {
+		return fmt.Errorf("%w: nil stage func", ErrInvalidDef)
+	}
+	for _, c := range p.stageCfgs {
+		if c.Name == name {
+			return ErrDuplicateName
+		}
+	}
+	st := stage.NewFunc(name, func(ctx context.Context, r record.Record) (record.Record, error) {
+		out, err := fn(ctx, fromInternalRecord(r))
+		if err != nil {
+			return r, err
+		}
+		return toInternalRecord(out), nil
+	})
+	p.stages = append(p.stages, st)
+	p.stageCfgs = append(p.stageCfgs, StageConfig{
+		Name: name, Kind: StageKind("func"),
+		Params: map[string]string{},
+	})
 	return nil
 }
 
