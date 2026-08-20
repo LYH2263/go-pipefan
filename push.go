@@ -31,9 +31,10 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 		return ErrEmptyTopic
 	}
 
-	// BUG: 跳过深拷贝
+	// 入口对 Payload/Headers 深拷贝：调用方在 Push 返回后复用 payload
+	// 写下一笔时，不能污染已在途/已落 Sink 的记录。
 	internal := toInternalRecord(rec)
-	cloned := internal
+	cloned := record.Clone(internal)
 
 	p.mu.Lock()
 	// 关键：先检查 closed，再取 fan / stages；Close 后不得解引用失效 fan

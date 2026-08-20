@@ -2,8 +2,14 @@ package record
 
 // ClonePayload 深拷贝 Payload map（一层值复制；嵌套 map/slice 递归）。
 func ClonePayload(src map[string]any) map[string]any {
-	// BUG: 直接返回别名，与调用方共享 map
-	return src
+	if src == nil {
+		return nil
+	}
+	dst := make(map[string]any, len(src))
+	for k, v := range src {
+		dst[k] = cloneValue(v)
+	}
+	return dst
 }
 
 // CloneStringMap 拷贝 string map。
