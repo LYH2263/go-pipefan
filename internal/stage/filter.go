@@ -23,9 +23,7 @@ func (f *Filter) Name() string { return f.name }
 
 // Process 过滤；不匹配返回 ErrDrop。错误用 %w 包装。
 func (f *Filter) Process(ctx context.Context, rec record.Record) (record.Record, error) {
-	if err := ctx.Err(); err != nil {
-		return rec, fmt.Errorf("stage %s filter: %w", f.name, err)
-	}
+	// BUG: 过滤 Stage 忽略 ctx
 	if f.field == "" {
 		return rec, fmt.Errorf("stage %s filter: %w", f.name, fmt.Errorf("empty field"))
 	}
