@@ -13,8 +13,14 @@ func (p *Pipeline) Snapshot() Definition {
 }
 
 func (p *Pipeline) snapshotLocked() Definition {
-	// BUG: 直接返回内部 StageConfigs 切片别名
-	stages := p.stageCfgs
+	stages := make([]StageConfig, len(p.stageCfgs))
+	for i, c := range p.stageCfgs {
+		stages[i] = StageConfig{
+			Name:   c.Name,
+			Kind:   c.Kind,
+			Params: record.CloneStringMap(c.Params),
+		}
+	}
 	sinks := make([]SinkConfig, len(p.sinkCfgs))
 	for i, c := range p.sinkCfgs {
 		sinks[i] = SinkConfig{

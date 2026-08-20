@@ -14,8 +14,14 @@ func ClonePayload(src map[string]any) map[string]any {
 
 // CloneStringMap 拷贝 string map。
 func CloneStringMap(src map[string]string) map[string]string {
-	// BUG: 返回原 map
-	return src
+	if src == nil {
+		return nil
+	}
+	dst := make(map[string]string, len(src))
+	for k, v := range src {
+		dst[k] = v
+	}
+	return dst
 }
 
 // Clone 深拷贝整条记录。
