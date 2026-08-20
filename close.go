@@ -20,19 +20,7 @@ func (p *Pipeline) Close() error {
 	var first error
 	ctx := context.Background()
 
-	// BUG: 先释放 Sink/fan，再 Flush——批内记录丢失
-	for name, s := range p.sinks {
-		if s == nil {
-			continue
-		}
-		if err := s.Close(); err != nil && first == nil {
-			first = fmt.Errorf("sink %s close: %w", name, err)
-		}
-	}
-	p.fan = nil
-	p.sinks = nil
-	p.closed = true
-
+	// 关键：先 Flush 批，再释放/关闭 Sink（顺序不可颠倒）
 	if p.batcher != nil && p.fan != nil {
 		recs, err := p.batcher.Flush(ctx)
 		if err != nil && first == nil {
@@ -44,6 +32,18 @@ func (p *Pipeline) Close() error {
 			}
 		}
 	}
+
+	for name, s := range p.sinks {
+		if s == nil {
+			continue
+		}
+		if err := s.Close(); err != nil && first == nil {
+			first = fmt.Errorf("sink %s close: %w", name, err)
+		}
+	}
+
+	p.closed = true
+	// fan 保持非 nil；Push 靠 closed 检查拦截，避免 Close 后 nil 解引用
 	return first
 }
 
