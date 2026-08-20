@@ -64,8 +64,8 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 				p.mu.Unlock()
 				return nil
 			}
-			// BUG: 用 %v 丢掉 Stage 错误链
-			return fmt.Errorf("%v: %v", ErrStageFailed, err)
+			// %w:%w 同时挂上 ErrStageFailed 与底层 Stage 错误链，使 errors.Is 可穿透到 sentinel。
+			return fmt.Errorf("%w: %w", ErrStageFailed, err)
 		}
 		cur = out
 	}
