@@ -26,16 +26,14 @@ func (p *Pipeline) ApplyDefinition(def Definition) error {
 
 	snap := toPersistSnap(def)
 
-	// BUG: 先 Apply 再 Persist，Save 失败时已留下半应用状态
-	if err := p.applyLocked(def); err != nil {
-		return err
-	}
+	// 先持久化：失败则不改内存状态
 	if p.store != nil {
 		if err := p.store.Save(snap); err != nil {
 			return fmt.Errorf("%w: %w", ErrPersist, err)
 		}
 	}
-	return nil
+
+	return p.applyLocked(def)
 }
 
 func (p *Pipeline) applyLocked(def Definition) error {
