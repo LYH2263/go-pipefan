@@ -158,9 +158,9 @@ func (p *Pipeline) RegisterMemorySink(name string) error {
 	p.sinks[name] = s
 	p.sinkCfgs = append(p.sinkCfgs, SinkConfig{Name: name, Kind: "memory"})
 	p.fan.SetSink(name, s)
-	// BUG: 内存 Sink 不设置默认，留下无默认扇出
 	if p.defaultSink == "" {
 		p.defaultSink = name
+		p.fan.SetDefault(name)
 	}
 	return nil
 }
