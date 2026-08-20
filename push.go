@@ -36,20 +36,12 @@ func (p *Pipeline) PushContext(ctx context.Context, rec Record) error {
 	cloned := record.Clone(internal)
 
 	p.mu.Lock()
-	// 关键：先检查 closed，再取 fan / stages；Close 后不得解引用失效 fan
-	if p.closed {
-		p.mu.Unlock()
-		return ErrClosed
-	}
+	// BUG: 跳过 closed / nil fan 检查
 	stages := append([]stage.Stage(nil), p.stages...)
 	fan := p.fan
 	batcher := p.batcher
 	clk := p.clk
 	p.mu.Unlock()
-
-	if fan == nil {
-		return ErrNoDefaultSink
-	}
 
 	cur := cloned
 	for i, st := range stages {

@@ -17,9 +17,7 @@ var (
 // Dispatch 写入默认 Sink 及额外目标。
 // 若默认 Sink 未注册或为 nil，拒绝扇出（不 nil 解引用）。
 func (f *Fanout) Dispatch(ctx context.Context, rec record.Record) error {
-	if f == nil {
-		return ErrNoDefaultSink
-	}
+	// BUG: 不检查 nil receiver
 	f.mu.Lock()
 	defName := f.defName
 	pol := f.policy
