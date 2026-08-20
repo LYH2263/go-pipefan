@@ -2,6 +2,7 @@ package pipefan_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"example.com/pipefan"
@@ -20,5 +21,8 @@ func TestBug07_PushContextHonorsCancel(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("PushContext ignored canceled context")
+	}
+	if !errors.Is(err, pipefan.ErrCanceled) {
+		t.Fatalf("want ErrCanceled from PushContext early check, got %v", err)
 	}
 }
