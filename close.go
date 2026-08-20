@@ -20,19 +20,10 @@ func (p *Pipeline) Close() error {
 	var first error
 	ctx := context.Background()
 
-	// BUG: 先释放 Sink/fan，再 Flush——批内记录丢失
-	for name, s := range p.sinks {
-		if s == nil {
-			continue
-		}
-		if err := s.Close(); err != nil && first == nil {
-			first = fmt.Errorf("sink %s close: %w", name, err)
-		}
-	}
-	p.fan = nil
-	p.sinks = nil
-	p.closed = true
-
+	// 先 Flush 批缓冲并扇出到（仍开着的）Sink，再关闭各 Sink；
+	// 否则未达批大小（size=10 但只 Push 一条）的记录会随 Close 丢弃。
+	// 注意：此处全程持 p.mu，不可调 p.dispatchOne（它会再次 Lock 致死锁），
+	// 直接用 p.fan.Dispatch。
 	if p.batcher != nil && p.fan != nil {
 		recs, err := p.batcher.Flush(ctx)
 		if err != nil && first == nil {
@@ -44,6 +35,18 @@ func (p *Pipeline) Close() error {
 			}
 		}
 	}
+
+	for name, s := range p.sinks {
+		if s == nil {
+			continue
+		}
+		if err := s.Close(); err != nil && first == nil {
+			first = fmt.Errorf("sink %s close: %w", name, err)
+		}
+	}
+	p.fan = nil
+	p.sinks = nil
+	p.closed = true
 	return first
 }
 
